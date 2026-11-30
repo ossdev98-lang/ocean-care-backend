@@ -1,0 +1,30 @@
+{
+  "name": "ocean-care-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A & H MEDICARE | Ocean Care Backend API",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "db:migrate": "node server/migrations/run.js",
+    "db:seed-catalogue": "node server/migrations/seed_catalogue.js",
+    "db:seed": "node -e \"import('./server/controllers/auth.js').then(c => c.seedAdmin())\""
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "connect-pg-simple": "^10.0.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.23.1",
+    "rate-limiter-flexible": "^11.6.2",
+    "zod": "^4.6.7"
+  }
+}
