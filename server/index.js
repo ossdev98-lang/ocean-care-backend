@@ -13,14 +13,14 @@ import adminRoutes from './routes/admin.js';
 
 const app = express();
 
-// Required behind HTTPS/Nginx reverse proxy
 app.set('trust proxy', 1);
 
-// Allowed frontend domains
-const allowedOrigins = [
+// Allowed frontend origins
+const allowedOrigins = new Set([
   'https://oceancare.co.in',
   'https://www.oceancare.co.in',
-];
+  config.frontendUrl,
+]);
 
 // Security middleware
 app.use(helmet({
@@ -31,7 +31,7 @@ app.use(helmet({
 // CORS
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.has(origin)) {
       return callback(null, true);
     }
 
@@ -82,14 +82,13 @@ app.use(notFound);
 // Error handler
 app.use(errorHandler);
 
-// Initialize and start
+// Start server
 async function start() {
   try {
-    // Existing admin preserved. No automatic seeding.
     app.listen(config.port, () => {
       console.log(`Server running on port ${config.port}`);
       console.log(`Environment: ${config.nodeEnv}`);
-      console.log('CORS enabled for both Ocean Care domains');
+      console.log('CORS: www and non-www domains enabled');
     });
   } catch (error) {
     console.error('Failed to start server:', error);
