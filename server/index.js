@@ -14,6 +14,9 @@ import adminRoutes from './routes/admin.js';
 
 const app = express();
 
+// Required when the app runs behind HTTPS/Nginx or another reverse proxy.
+app.set('trust proxy', 1);
+
 // Security middleware
 app.use(helmet({
   crossOriginEmbedderPolicy: false,
