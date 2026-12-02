@@ -18,10 +18,10 @@ function getTransporter() {
   return transporter;
 }
 
-export async function sendEmail({ to, subject, html, text }) {
+export async function sendEmail({ to, subject, html, text, replyTo }) {
   const transport = getTransporter();
   if (!transport) {
-    throw new Error('SMTP not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASS environment variables.');
+    throw new Error('SMTP not configured. Set SMTP_HOST, SMTP_USER, SMTP_FROM_EMAIL, and SMTP_PASS or SMTP_KEY.');
   }
 
   const mailOptions = {
@@ -30,14 +30,26 @@ export async function sendEmail({ to, subject, html, text }) {
     subject,
     html,
     text,
+    ...(replyTo ? { replyTo } : {}),
   };
 
   const info = await transport.sendMail(mailOptions);
   return info;
 }
 
-export function isSmtpConfigured() {
-  return Boolean(config.smtp.host && config.smtp.user && config.smtp.pass && config.smtp.fromEmail);
+export function getMissingSmtpSettings() {
+  return Object.entries({
+    SMTP_HOST: config.smtp.host,
+    SMTP_USER: config.smtp.user,
+    'SMTP_PASS or SMTP_KEY': config.smtp.pass,
+    SMTP_FROM_EMAIL: config.smtp.fromEmail,
+  })
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
 }
 
-export default { sendEmail, isSmtpConfigured, getTransporter };
+export function isSmtpConfigured() {
+  return getMissingSmtpSettings().length === 0;
+}
+
+export default { sendEmail, isSmtpConfigured, getMissingSmtpSettings, getTransporter };

@@ -1,5 +1,8 @@
 import dotenv from 'dotenv';
-dotenv.config();
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
 export const config = {
   port: parseInt(process.env.PORT || '5000', 10),
@@ -21,7 +24,7 @@ export const config = {
     host: process.env.SMTP_HOST || '',
     port: parseInt(process.env.SMTP_PORT || '587', 10),
     user: process.env.SMTP_USER || '',
-    pass: process.env.SMTP_PASS || '',
+    pass: process.env.SMTP_PASS || process.env.SMTP_KEY || '',
     fromName: process.env.SMTP_FROM_NAME || 'A & H MEDICARE',
     fromEmail: process.env.SMTP_FROM_EMAIL || '',
   },

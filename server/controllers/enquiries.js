@@ -1,9 +1,146 @@
 import { query } from '../config/db.js';
-import { sendEmail, isSmtpConfigured } from '../services/email.js';
+import { sendEmail, isSmtpConfigured, getMissingSmtpSettings } from '../services/email.js';
+
+const DEFAULT_CONTACT_EMAIL = 'aandhmedicare@gmail.com';
+const OCEAN_CARE_LOGO_URL = 'https://oceancare.co.in/assets/logo/logo.png';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getEnquiryEmailContent(enquiry) {
+  const name = enquiry.customer_name || 'Customer';
+  const company = enquiry.company_name || 'Not provided';
+  const interestedProduct = enquiry.interested_product || 'Not specified';
+  const message = enquiry.message || '';
+  const messageHtml = escapeHtml(message).replace(/\r?\n/g, '<br>');
+  const messageText = message || 'No message provided';
+
+  return {
+    notification: {
+      subject: `New website enquiry #${enquiry.id}`,
+      html: `
+        <!doctype html>
+        <html lang="en">
+          <body style="margin:0;padding:0;background-color:#f1f6f3;font-family:Arial,Helvetica,sans-serif;color:#18323a">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background-color:#f1f6f3">
+              <tr>
+                <td align="center" style="padding:32px 14px">
+                  <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;border-collapse:separate;border-spacing:0;background-color:#ffffff;border:1px solid #e1eae5;border-radius:12px;overflow:hidden">
+                    <tr>
+                      <td style="padding:24px 30px;background-color:#173d46">
+                        <img src="${OCEAN_CARE_LOGO_URL}" alt="Ocean Care" width="142" style="display:block;width:142px;max-width:100%;height:auto;border:0">
+                        <p style="margin:12px 0 0;color:#d5e4df;font-size:10px;font-weight:bold;letter-spacing:2px">A &amp; H MEDICARE <span style="color:#a7c92b">|</span> ENQUIRY ALERT</p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding:30px">
+                        <p style="display:inline-block;margin:0 0 14px;padding:8px 12px;border-radius:20px;background-color:#eff6df;color:#597119;font-size:10px;font-weight:bold;letter-spacing:1px">NEW WEBSITE ENQUIRY</p>
+                        <h1 style="margin:0 0 8px;color:#173d46;font-size:25px;line-height:1.3">A new enquiry has arrived</h1>
+                        <p style="margin:0 0 24px;color:#718180;font-size:13px;line-height:1.6">Enquiry #${escapeHtml(enquiry.id)} · Received via the Ocean Care website</p>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #e5ece8">
+                          <tr>
+                            <td colspan="2" style="padding:13px 16px;background-color:#f6f9f7;color:#173d46;font-size:11px;font-weight:bold;letter-spacing:1px">CUSTOMER DETAILS</td>
+                          </tr>
+                          <tr><td width="150" style="width:150px;padding:12px 16px;border-top:1px solid #e5ece8;color:#718180;font-size:12px">Name</td><td style="padding:12px 16px;border-top:1px solid #e5ece8;color:#18323a;font-size:13px;font-weight:bold">${escapeHtml(name)}</td></tr>
+                          <tr><td width="150" style="width:150px;padding:12px 16px;border-top:1px solid #e5ece8;color:#718180;font-size:12px">Company</td><td style="padding:12px 16px;border-top:1px solid #e5ece8;color:#18323a;font-size:13px">${escapeHtml(company)}</td></tr>
+                          <tr><td width="150" style="width:150px;padding:12px 16px;border-top:1px solid #e5ece8;color:#718180;font-size:12px">Email</td><td style="padding:12px 16px;border-top:1px solid #e5ece8;font-size:13px;word-break:break-word"><a href="mailto:${escapeHtml(enquiry.email)}" style="color:#168fc6;text-decoration:none">${escapeHtml(enquiry.email)}</a></td></tr>
+                          <tr><td width="150" style="width:150px;padding:12px 16px;border-top:1px solid #e5ece8;color:#718180;font-size:12px">Phone</td><td style="padding:12px 16px;border-top:1px solid #e5ece8;color:#18323a;font-size:13px">${escapeHtml(enquiry.phone || 'Not provided')}</td></tr>
+                          <tr><td width="150" style="width:150px;padding:12px 16px;border-top:1px solid #e5ece8;color:#718180;font-size:12px">Interested in</td><td style="padding:12px 16px;border-top:1px solid #e5ece8;color:#18323a;font-size:13px">${escapeHtml(interestedProduct)}</td></tr>
+                          <tr><td width="150" style="width:150px;padding:12px 16px;border-top:1px solid #e5ece8;color:#718180;font-size:12px">Source</td><td style="padding:12px 16px;border-top:1px solid #e5ece8;color:#18323a;font-size:13px">${escapeHtml(enquiry.source || 'Website')}</td></tr>
+                        </table>
+                        <h2 style="margin:25px 0 10px;color:#173d46;font-size:15px">Message</h2>
+                        <div style="padding:17px 18px;border-left:4px solid #a7c92b;background-color:#f6f9f7;color:#43595a;font-size:14px;line-height:1.7;white-space:pre-wrap">${messageHtml || 'No message provided'}</div>
+                        <p style="margin:22px 0 0;color:#718180;font-size:12px;line-height:1.6">Reply directly to this email to respond to the customer.</p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td align="center" style="padding:15px 24px;background-color:#f6f9f7;border-top:1px solid #e7eeea;color:#718180;font-size:11px">A &amp; H MEDICARE · Ocean Care</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </body>
+        </html>
+      `,
+      text: [
+        `New website enquiry #${enquiry.id}`,
+        `Name: ${name}`,
+        `Company: ${company}`,
+        `Email: ${enquiry.email}`,
+        `Phone: ${enquiry.phone || 'Not provided'}`,
+        `Interested product: ${interestedProduct}`,
+        '',
+        'Message:',
+        messageText,
+      ].join('\n'),
+    },
+    acknowledgement: {
+      subject: 'Thank you for your enquiry - A & H MEDICARE',
+      html: `
+        <!doctype html>
+        <html lang="en">
+          <body style="margin:0;padding:0;background-color:#f1f6f3;font-family:Arial,Helvetica,sans-serif;color:#18323a">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background-color:#f1f6f3">
+              <tr>
+                <td align="center" style="padding:32px 14px">
+                  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-collapse:separate;border-spacing:0;background-color:#ffffff;border:1px solid #e1eae5;border-radius:12px;overflow:hidden">
+                    <tr>
+                      <td align="center" style="padding:28px 24px;background-color:#173d46">
+                        <img src="${OCEAN_CARE_LOGO_URL}" alt="Ocean Care" width="160" style="display:block;width:160px;max-width:100%;height:auto;border:0">
+                        <p style="margin:14px 0 0;color:#d5e4df;font-size:11px;font-weight:bold;letter-spacing:2px">A &amp; H MEDICARE <span style="color:#a7c92b">|</span> OCEAN CARE</p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding:36px 34px 30px">
+                        <p style="display:inline-block;margin:0 0 18px;padding:8px 12px;border-radius:20px;background-color:#eff6df;color:#597119;font-size:11px;font-weight:bold;letter-spacing:1px">ENQUIRY RECEIVED</p>
+                        <h1 style="margin:0 0 16px;color:#173d46;font-size:26px;line-height:1.3">Thanks ${escapeHtml(name)} for reaching out.</h1>
+                        <p style="margin:0 0 22px;color:#586b6b;font-size:15px;line-height:1.7">We have received your enquiry and appreciate your interest in Ocean Care. Our team will review your message and get back to you soon.</p>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-collapse:collapse;background-color:#f6f9f7">
+                          <tr>
+                            <td style="padding:18px 20px;border-left:4px solid #a7c92b">
+                              <p style="margin:0 0 7px;color:#173d46;font-size:12px;font-weight:bold;letter-spacing:1px">WHAT HAPPENS NEXT</p>
+                              <p style="margin:0;color:#586b6b;font-size:14px;line-height:1.6">A member of our team will review your requirements and contact you with the relevant information.</p>
+                            </td>
+                          </tr>
+                        </table>
+                        <p style="margin:0;color:#586b6b;font-size:14px;line-height:1.7">Thank you for choosing Ocean Care for your healthcare product needs.</p>
+                        <p style="margin:26px 0 0;color:#586b6b;font-size:14px;line-height:1.7">Warm regards,<br><strong style="color:#173d46">Ocean Care Team</strong><br>A &amp; H MEDICARE</p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td align="center" style="padding:16px 24px;background-color:#f6f9f7;border-top:1px solid #e7eeea;color:#718180;font-size:11px;line-height:1.6">A &amp; H MEDICARE · Indore, India<br>This is an acknowledgement of your website enquiry.</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </body>
+        </html>
+      `,
+      text: `Dear ${name},\n\nThank you for reaching out to Ocean Care. We have received your enquiry #${enquiry.id} and appreciate your interest in our products. Our team will review your message and get back to you soon.\n\nWarm regards,\nOcean Care Team\nA & H MEDICARE`,
+    },
+  };
+}
 
 export async function submitEnquiry(req, res) {
   try {
     const { customer_name, company_name, email, phone, interested_product, message, source } = req.body;
+
+    const contactEmailResult = await query(
+      `SELECT setting_value
+       FROM site_settings
+       WHERE group_name = $1 AND setting_key = $2
+       LIMIT 1`,
+      ['contact', 'email']
+    );
+    const contactEmail = contactEmailResult.rows[0]?.setting_value?.trim() || DEFAULT_CONTACT_EMAIL;
 
     const result = await query(
       `INSERT INTO enquiries (customer_name, company_name, email, phone, interested_product, message, source, status)
@@ -13,9 +150,48 @@ export async function submitEnquiry(req, res) {
     );
 
     const enquiry = result.rows[0];
+    const emailContent = getEnquiryEmailContent(enquiry);
+    const emailDelivery = {
+      contactNotificationSent: false,
+      acknowledgementSent: false,
+    };
+
+    if (isSmtpConfigured()) {
+      const [contactNotification, acknowledgement] = await Promise.allSettled([
+        sendEmail({
+          to: contactEmail,
+          replyTo: enquiry.email,
+          ...emailContent.notification,
+        }),
+        sendEmail({
+          to: enquiry.email,
+          ...emailContent.acknowledgement,
+        }),
+      ]);
+
+      emailDelivery.contactNotificationSent = contactNotification.status === 'fulfilled';
+      emailDelivery.acknowledgementSent = acknowledgement.status === 'fulfilled';
+
+      if (contactNotification.status === 'rejected') {
+        console.error(`Contact notification email failed for enquiry #${enquiry.id}:`, contactNotification.reason);
+      }
+      if (acknowledgement.status === 'rejected') {
+        console.error(`Acknowledgement email failed for enquiry #${enquiry.id}:`, acknowledgement.reason);
+      }
+    } else {
+      const missingSettings = getMissingSmtpSettings();
+      console.error(
+        `SMTP is not configured; emails were not sent for enquiry #${enquiry.id}. Missing: ${missingSettings.join(', ')}.`
+      );
+    }
+
+    const allEmailsSent = emailDelivery.contactNotificationSent && emailDelivery.acknowledgementSent;
 
     res.status(201).json({
-      message: 'Enquiry submitted successfully',
+      message: allEmailsSent
+        ? 'Enquiry submitted and email notifications sent.'
+        : 'Enquiry submitted, but one or more email notifications could not be sent.',
+      emailDelivery,
       enquiry: {
         id: enquiry.id,
         status: enquiry.status,
